@@ -73,6 +73,7 @@ function renderPlaceholder(chartDom, title, message) {
 /**
  * @param {string} name
  * @param {string} opp
+ * @param {number} t0
  * @param {[string, [number, number]][]} data - All data points, time (t) sorted
  * @param {Event[]} events - All events
  * @param {number} d - Receptive field in days
@@ -83,7 +84,7 @@ function renderPlaceholder(chartDom, title, message) {
  * @returns {(number | string)[][]}
  */
 function betaEstimate(
-    name, opp, data, events, d=Utils.DEFAULT_D, estimateT=0, ci=0.9,
+    name, opp, t0, data, events, d=Utils.DEFAULT_D, estimateT=0, ci=0.9,
     gamma=0.3, k=3
 ) {
     const pts = data.map(([date, [w, l]]) => ({ t: Date.parse(date), w, l }));
@@ -97,7 +98,7 @@ function betaEstimate(
 
     const rows = [];
     let first = 0, row;
-    for(let t = pts[0].t; t <= pts[pts.length - 1].t - Utils.MS2DAY; t += Utils.MS2DAY * 7) {
+    for(let t = t0; t <= pts[pts.length - 1].t - Utils.MS2DAY; t += Utils.MS2DAY * 7) {
         ({ first, row } = Utils.betaEstimateAt(
             t, pts, eventTimes, reach, sigma, a0, b0, first, estimateT, ci,
             gamma, k
@@ -156,11 +157,15 @@ function prepareSeries(
     const names = /** @type string[] */ ([]);
     const totals = /** @type Record<string, number> */ ({});
     const ranges = /** @type number[] */ ([]);
+    const t0 = Math.min(...Object.values(data.entries).map(datum =>
+        Math.min(...Object.keys(datum[mode]).map(t => Date.parse(t)))
+    ));
     Object.entries(data.entries).slice(0, 9).forEach(([opp, datum], i) => {
         const entries = Object.entries(datum[mode]);
         const rows = betaEstimate(
             data.subarchetype,
             opp,
+            t0,
             entries,
             data.events,
             betaWindow,
@@ -365,6 +370,10 @@ export function makeWR(dataFile, chartDom, enableT=0, estimateT=0) {
             }
         });
 
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setFullYear(endDate.getFullYear() - 1);
+
         const option = {
             useUTC: true,
             backgroundColor: 'transparent',
@@ -390,6 +399,8 @@ export function makeWR(dataFile, chartDom, enableT=0, estimateT=0) {
                     id: 'zoom-inside',
                     type: 'inside',
                     xAxisIndex: 0,
+                    startValue: startDate.getTime(),
+                    endValue: endDate.getTime(),
                     filterMode: 'none',
                     zoomOnMouseWheel: true,
                     moveOnMouseMove: true,
@@ -400,6 +411,8 @@ export function makeWR(dataFile, chartDom, enableT=0, estimateT=0) {
                     id: 'zoom-slider',
                     type: 'slider',
                     xAxisIndex: 0,
+                    startValue: startDate.getTime(),
+                    endValue: endDate.getTime(),
                     filterMode: 'none',
                     bottom: 40,
                     height: 22,
