@@ -73,7 +73,7 @@ function renderPlaceholder(chartDom, title, message) {
 /**
  * @param {string} name
  * @param {string} opp
- * @param {number} t0
+ * @param {number} te
  * @param {[string, [number, number]][]} data - All data points, time (t) sorted
  * @param {Event[]} events - All events
  * @param {number} d - Receptive field in days
@@ -84,7 +84,7 @@ function renderPlaceholder(chartDom, title, message) {
  * @returns {(number | string)[][]}
  */
 function betaEstimate(
-    name, opp, t0, data, events, d=Utils.DEFAULT_D, estimateT=0, ci=0.9,
+    name, opp, te, data, events, d=Utils.DEFAULT_D, estimateT=0, ci=0.9,
     gamma=0.3, k=3
 ) {
     const pts = data.map(([date, [w, l]]) => ({ t: Date.parse(date), w, l }));
@@ -97,19 +97,16 @@ function betaEstimate(
                              .map(e => Date.parse(e.date));
 
     const rows = [];
-    let first = 0, row;
-    for(let t = t0; t <= pts[pts.length - 1].t - Utils.MS2DAY; t += Utils.MS2DAY * 7) {
+    let first = 0;
+    let row;
+    const delta_weeks = Math.ceil((te - pts[0].t) / (7 * Utils.MS2DAY));
+    for(let t = te - delta_weeks * 7 * Utils.MS2DAY; t <= te; t += Utils.MS2DAY * 7) {
         ({ first, row } = Utils.betaEstimateAt(
             t, pts, eventTimes, reach, sigma, a0, b0, first, estimateT, ci,
             gamma, k
         ));
         rows.push(row);
     }
-    ({ first, row } = Utils.betaEstimateAt(
-        pts[pts.length - 1].t, pts, eventTimes, reach, sigma, a0, b0, first, estimateT, ci,
-        gamma, k
-    ));
-    rows.push(row);
     return rows;
 }
 
@@ -157,15 +154,15 @@ function prepareSeries(
     const names = /** @type string[] */ ([]);
     const totals = /** @type Record<string, number> */ ({});
     const ranges = /** @type number[] */ ([]);
-    const t0 = Math.min(...Object.values(data.entries).map(datum =>
-        Math.min(...Object.keys(datum[mode]).map(t => Date.parse(t)))
+    const te = Math.max(...Object.values(data.entries).map(datum =>
+        Math.max(...Object.keys(datum[mode]).map(t => Date.parse(t)))
     ));
     Object.entries(data.entries).slice(0, 9).forEach(([opp, datum], i) => {
         const entries = Object.entries(datum[mode]);
         const rows = betaEstimate(
             data.subarchetype,
             opp,
-            t0,
+            te,
             entries,
             data.events,
             betaWindow,
