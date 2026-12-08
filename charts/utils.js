@@ -296,8 +296,12 @@ export function estimateWR(A, shareWL, estimates, ci=0.9, prior=3) {
             mu = 0.5; v = 0;
         } else if (estimates[A]?.[B]) {
             const [W, L] = estimates[A][B];
-            mu = W / (W + L);
-            v = mu * (1 - mu) / (W + L + 1);
+            if(W + L < 10) {
+                mu = priorMu; v = priorV;
+            } else {
+                mu = W / (W + L);
+                v = mu * (1 - mu) / (W + L + 1);
+            }
         } else {                             // no data: fall back to the prior
             mu = priorMu; v = priorV;
         }
@@ -371,6 +375,7 @@ export function getSC(dataFile, callback) {
             }
             return ({sa, v: { s, lo, hi, eN, W, L }});
         });
+        console.log(data.estimates);
 
         callback(
             Object.fromEntries(shares.map(({sa, v: { s, lo, hi, eN, }}) =>
